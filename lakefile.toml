@@ -1,0 +1,14 @@
+name = "aoc2026"
+version = "0.1.0"
+
+[[require]]
+name = "ParseIt"
+git = "https://github.com/fgdorais/lean4-parseit"
+rev = "main"
+
+[[lean_lib]]
+name = "Utils"
+
+[[lean_exe]]
+name = "day01"
+root = "Day01"
