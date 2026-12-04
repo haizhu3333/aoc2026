@@ -1,30 +1,118 @@
 module
 import Std
+import Std.Data.HashMap
+import Std.Data.HashSet
 
 namespace Utils
 open Std
 open System (FilePath)
 open IO.FS (readFile)
 
-public structure Input α where
-    testing : α
-    problem : α
+public inductive Part where
+  | part1
+  | part2
 
-public instance Input.instFunctor : Functor Input where
-    map f | {testing := t, problem := p} => {testing := f t, problem := f p}
+instance : ToString Part where
+    toString | .part1 => "Part 1"
+             | .part2 => "Part 2"
 
-public def Input.parse (day : String) (parser : String → Except String α) : IO (Input α) := do
-    let testing ← parse1 ("input" / s!"{day}test.txt")
-    let problem ← parse1 ("input" / s!"{day}.txt")
-    pure {testing, problem}
-  where
-    parse1 (path : FilePath) := do
-        match parser (← readFile path) with
-          | .ok v => pure v
-          | .error e => throw <| IO.userError s!"Failed to parse {path}: {e}"
+public structure TestSpec where
+    private keys : Part → List String
+    private runTestsOnly : Bool
+    -- Actual puzzle input always has key ""
 
+public def TestSpec.simple : TestSpec := {
+    keys := fun _ => ["test"],
+    runTestsOnly := false,
+}
+
+public def TestSpec.split : TestSpec := {
+    keys := fun | .part1 => ["test1"] | .part2 => ["test2"],
+    runTestsOnly := false,
+}
+
+public def TestSpec.testsOnly (ts : TestSpec) : TestSpec :=
+    {ts with runTestsOnly := true}
+
+public structure Input (α : Type) where
+    private mk ::
+    private ts : TestSpec
+    private values : HashMap String α
+    private hKeysValid : ∀ (p : Part) (k : String), k ∈ ts.keys p → k ∈ values
+    private hPuzzleValid : (ts.runTestsOnly = false) → "" ∈ values
+
+public def Input.map {α β} (f : α → β) : Input α → Input β
+  | {ts, values, hKeysValid, hPuzzleValid} => {
+    ts,
+    values := values.map (fun _ => f),
+    hKeysValid := by simp only [HashMap.mem_map]; assumption,
+    hPuzzleValid := by simp only [HashMap.mem_map]; assumption,
+  }
+
+public instance Input.instFunctorImpl : Functor Input where
+    map := Input.map
+
+public def parse1 {α} (name : String) (parser : String → Except String α) : IO α := do
+    match parser (← readFile <| "input" / s!"{name}.txt") with
+      | .ok v => pure v
+      | .error e => throw <| IO.userError s!"Failed to parse {name}: {e}"
+
+def buildValues {α β} [BEq α] [LawfulBEq α] [Hashable α] (f : α → IO β) :
+    (ks : List α) → IO { m : HashMap α β // ∀ k, k ∈ ks → k ∈ m }
+  | [] =>
+    have h_mem : ∀ (k : α), k ∈ [] → k ∈ ∅ := by intros; contradiction
+    pure ⟨∅, h_mem⟩
+  | k :: ks => do
+    let ⟨vs, h_mem'⟩ ← buildValues f ks
+    if h_dup : k ∈ vs then
+        have h_mem (k' : α) : k' ∈ k :: ks → k' ∈ vs := by
+            intro h_k'
+            cases h_k' with
+            | head => exact h_dup
+            | tail _ h_k'_ks => exact h_mem' k' h_k'_ks
+        pure ⟨vs, h_mem⟩
+    else
+        let v ← f k
+        have h_mem (k' : α) : k' ∈ k :: ks → k' ∈ vs.insert k v := by
+            intro h_k'
+            cases h_k' with
+            | head => apply HashMap.mem_insert_self
+            | tail _ h_k'_ks =>
+                rw [HashMap.mem_insert]
+                right
+                exact h_mem' k' h_k'_ks
+        pure ⟨vs.insert k v, h_mem⟩
+
+public def Input.fromFiles {α : Type}
+        (day : String)
+        (parser : String → Except String α)
+        (testSpec : TestSpec := TestSpec.simple) :
+        IO (Input α) := do
+    let puzzleSuf := if testSpec.runTestsOnly then [] else [""]
+    let keys := puzzleSuf ++ testSpec.keys .part1 ++ testSpec.keys .part2
+    let ⟨values, h_values⟩ ← buildValues (fun k => parse1 (day ++ k) parser) keys
+    have hKeysValid (p : Part) (k : String) (h : k ∈ testSpec.keys p) : k ∈ values := by
+        apply h_values
+        simp only [List.append_assoc, List.mem_append, keys]
+        right
+        cases p with
+        | part1 => left; exact h
+        | part2 => right; exact h
+    have hPuzzleValid : testSpec.runTestsOnly = false → "" ∈ values := by
+        intro h_testsOnly
+        apply h_values
+        simp only [List.append_assoc, List.mem_append, keys, puzzleSuf]
+        left
+        simp [h_testsOnly]
+    pure {ts := testSpec, values, hKeysValid, hPuzzleValid}
+
+@[nospecialize]
 public def Input.solve {α β : Type} [ToString β]
-        (input : Input α) (label : String) (solve : α → β) : IO Unit := do
-    println! label
-    println! "    Testing solution: {solve input.testing}"
-    println! "    Problem solution: {solve input.problem}"
+        (input : Input α) (part : Part) (solve : α → β) : IO Unit := do
+    println! part
+    for h : k in input.ts.keys part do
+        let v := input.values[k]'(input.hKeysValid part k h)
+        println! "    {k} ==> {solve v}"
+    if h : input.ts.runTestsOnly = false then do
+        let v := input.values[""]'(input.hPuzzleValid h)
+        println! "    Solution: {solve v}"

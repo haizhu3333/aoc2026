@@ -31,7 +31,7 @@ def part2 (ns : Array Nat) : Nat :=
     product ns[0...3]
 
 public def main : IO Unit := do
-    let input ← Input.parse "01" parse
+    let input ← Input.fromFiles "01" parse
     let sorted := (sortByFreq ∘ counts) <$> input
-    sorted.solve "Part 1" part1
-    sorted.solve "Part 2" part2
+    sorted.solve .part1 part1
+    sorted.solve .part2 part2
