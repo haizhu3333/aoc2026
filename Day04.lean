@@ -45,6 +45,6 @@ def minSkipTotal (codes : Array (Array Char)) : Nat :=
     codes.iter.map minSkip |>.fold Nat.add 0
 
 public def main : IO Unit := do
-    let input ← Input.fromFiles "04" (pure ∘ parse) (testSpec := .split)
+    let input ← Input.fromFiles "04" TestSpec.split (pure ∘ parse)
     input.solve .part1 minSkipTotal
     input.solve .part2 (minSkip ∘ Array.flatten)

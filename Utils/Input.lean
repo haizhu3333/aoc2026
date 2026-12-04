@@ -52,20 +52,21 @@ public def Input.map {α β} (f : α → β) : Input α → Input β
 public instance Input.instFunctorImpl : Functor Input where
     map := Input.map
 
-public def parse1 {α} (name : String) (parser : String → Except String α) : IO α := do
+public def parseInputFile
+        {α : Type} (name : String) (parser : String → Except String α) : IO α := do
     match parser (← readFile <| "input" / s!"{name}.txt") with
       | .ok v => pure v
       | .error e => throw <| IO.userError s!"Failed to parse {name}: {e}"
 
-def buildValues {α β} [BEq α] [LawfulBEq α] [Hashable α] (f : α → IO β) :
-    (ks : List α) → IO { m : HashMap α β // ∀ k, k ∈ ks → k ∈ m }
+def buildValues {α : Type} (f : String → IO α) :
+    (ks : List String) → IO { m : HashMap String α // ∀ k, k ∈ ks → k ∈ m }
   | [] =>
-    have h_mem : ∀ (k : α), k ∈ [] → k ∈ ∅ := by intros; contradiction
+    have h_mem : ∀ k : String, k ∈ [] → k ∈ ∅ := by intros; contradiction
     pure ⟨∅, h_mem⟩
   | k :: ks => do
     let ⟨vs, h_mem'⟩ ← buildValues f ks
     if h_dup : k ∈ vs then
-        have h_mem (k' : α) : k' ∈ k :: ks → k' ∈ vs := by
+        have h_mem (k' : String) : k' ∈ k :: ks → k' ∈ vs := by
             intro h_k'
             cases h_k' with
             | head => exact h_dup
@@ -73,7 +74,7 @@ def buildValues {α β} [BEq α] [LawfulBEq α] [Hashable α] (f : α → IO β)
         pure ⟨vs, h_mem⟩
     else
         let v ← f k
-        have h_mem (k' : α) : k' ∈ k :: ks → k' ∈ vs.insert k v := by
+        have h_mem (k' : String) : k' ∈ k :: ks → k' ∈ vs.insert k v := by
             intro h_k'
             cases h_k' with
             | head => apply HashMap.mem_insert_self
@@ -84,13 +85,11 @@ def buildValues {α β} [BEq α] [LawfulBEq α] [Hashable α] (f : α → IO β)
         pure ⟨vs.insert k v, h_mem⟩
 
 public def Input.fromFiles {α : Type}
-        (day : String)
-        (parser : String → Except String α)
-        (testSpec : TestSpec := TestSpec.simple) :
-        IO (Input α) := do
+        (day : String) (testSpec : TestSpec) (parser : String → Except String α)
+        : IO (Input α) := do
     let puzzleSuf := if testSpec.runTestsOnly then [] else [""]
     let keys := puzzleSuf ++ testSpec.keys .part1 ++ testSpec.keys .part2
-    let ⟨values, h_values⟩ ← buildValues (fun k => parse1 (day ++ k) parser) keys
+    let ⟨values, h_values⟩ ← buildValues (fun k => parseInputFile (day ++ k) parser) keys
     have hKeysValid (p : Part) (k : String) (h : k ∈ testSpec.keys p) : k ∈ values := by
         apply h_values
         simp only [List.append_assoc, List.mem_append, keys]
@@ -101,12 +100,10 @@ public def Input.fromFiles {α : Type}
     have hPuzzleValid : testSpec.runTestsOnly = false → "" ∈ values := by
         intro h_testsOnly
         apply h_values
-        simp only [List.append_assoc, List.mem_append, keys, puzzleSuf]
-        left
-        simp [h_testsOnly]
+        simp [keys, puzzleSuf, h_testsOnly]
     pure {ts := testSpec, values, hKeysValid, hPuzzleValid}
 
-@[nospecialize]
+@[nospecialize] -- avoids an error about needing public import of internal modules.
 public def Input.solve {α β : Type} [ToString β]
         (input : Input α) (part : Part) (solve : α → β) : IO Unit := do
     println! part

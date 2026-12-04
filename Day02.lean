@@ -54,6 +54,6 @@ def farSort (program : Array (Fin 6)) : Array (Fin 6) :=
       | x, y => x > y
 
 public def main : IO Unit := do
-    let input ← Input.fromFiles "02" parse (testSpec := .split)
+    let input ← Input.fromFiles "02" TestSpec.split parse
     input.solve .part1 (Array.map robotMoves)
     input.solve .part2 (Array.map (robotMoves ∘ farSort))

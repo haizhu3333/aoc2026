@@ -9,26 +9,30 @@ open Utils
 abbrev Point := Int × Int
 abbrev Grid := HashSet Point
 
-def parseGrid (s : String) : Array Grid :=
+def parseGrid (s : String) : Except String (Array Grid) :=
     go #[] ∅ 0 s.lines
   where
     go (doneGrids : Array Grid) (grid : Grid) (i : Nat) (it : Iter String.Slice) :=
         match it.step with
-          | .done .. => doneGrids.push grid
+          | .done .. => pure (doneGrids.push grid)
           | .skip it' .. => go doneGrids grid i it'
           | .yield it' line .. =>
-            if line.isEmpty then
+            if line.isEmpty then do
                 go (doneGrids.push grid) ∅ 0 it'
-            else
-                go doneGrids (addLine grid i line) (i + 1) it'
+            else do
+                go doneGrids (← addLine grid i line) (i + 1) it'
     termination_by it.finitelyManySteps
 
-    addLine (grid : Grid) (i : Nat) (line : String.Slice) :=
-        let points := (0...*).iter.zip line.chars
-            |>.filter (fun (_, ch) => ch = '#')
-            |>.map (fun (j, _) => (i, j))
+    parseChar (i : Nat) : Nat × Char → Except String (Option Point)
+      | (_, '.') => pure none
+      | (j, '#') => pure (some (i, j))
+      | (_, ch) => throw s!"Unexpected char {ch.repr}"
+
+    addLine (grid : Grid) (i : Nat) (line : String.Slice) : Except String Grid := do
+        let points ← (0...*).iter.zip line.chars
+            |>.filterMapM (parseChar i)
             |>.toHashSet
-        grid ∪ points
+        pure (grid ∪ points)
 
 def gridBounds (grid : Grid) : Int × Int :=
     grid.iter.fold (fun (imax, jmax) (i, j) => (max imax i, max jmax j)) (0, 0)
@@ -63,9 +67,9 @@ def countSquaresGeneral (grid : Grid) :=
             |>.filter (fun p2 => aboveLeft p1 p2 && cornersOk p1 p2)
             |>.length
 
-    grid.iter.map count |>.fold (· + ·) 0
+    grid.iter.map count |>.fold Nat.add 0
 
 public def main : IO Unit := do
-    let input ← Input.fromFiles "03" (pure ∘ parseGrid) (testSpec := .split)
+    let input ← Input.fromFiles "03" TestSpec.split parseGrid
     input.solve .part1 (Array.map countSquaresAligned)
     input.solve .part2 (Array.map countSquaresGeneral)
