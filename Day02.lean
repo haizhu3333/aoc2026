@@ -12,8 +12,8 @@ def charMod6 : Char → Except String (Fin 6)
   | 'v' => pure 5
   | ch => throw s!"Unknown char {ch}"
 
-def parse (s : String) : Except String (List (Array (Fin 6))) :=
-    s.lines.mapM (λ l => l.chars.mapM charMod6 |>.toArray) |>.toList
+def parse (s : String) : Except String (Array (Array (Fin 6))) :=
+    s.lines.mapM (λ l => l.chars.mapM charMod6 |>.toArray) |>.toArray
 
 def robotMove (pos : Nat) (instr : Fin 6) : Nat :=
     let delta := instr - Fin.ofNat 6 pos
@@ -45,9 +45,15 @@ end robotMove_props
 def robotMoves (program : Array (Fin 6)) : Nat :=
     program.foldl robotMove 0
 
-def main : IO Unit := do
-    let input ← Input.fromFiles "02" parse (testSpec := .split)
-    input.solve .part1 (List.map robotMoves)
-    input.solve .part2 (List.map robotMoves) -- TODO: implement part 2
+def farSort (program : Array (Fin 6)) : Array (Fin 6) :=
+    program.qsort lt
+  where
+    lt : Fin 6 → Fin 6 → Bool
+      | _, 0 => false
+      | 0, _ => true
+      | x, y => x > y
 
-#eval main
+public def main : IO Unit := do
+    let input ← Input.fromFiles "02" parse (testSpec := .split)
+    input.solve .part1 (Array.map robotMoves)
+    input.solve .part2 (Array.map (robotMoves ∘ farSort))
