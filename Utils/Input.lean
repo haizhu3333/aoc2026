@@ -52,8 +52,9 @@ public def Input.map {α β} (f : α → β) : Input α → Input β
 public instance Input.instFunctorImpl : Functor Input where
     map := Input.map
 
-public def parseInputFile
-        {α : Type} (name : String) (parser : String → Except String α) : IO α := do
+public def readInputFile
+        {ε α : Type} [ToString ε] (name : String) (parser : String → Except ε α)
+        : IO α := do
     match parser (← readFile <| "input" / s!"{name}.txt") with
       | .ok v => pure v
       | .error e => throw <| IO.userError s!"Failed to parse {name}: {e}"
@@ -84,12 +85,12 @@ def buildValues {α : Type} (f : String → IO α) :
                 exact h_mem' k' h_k'_ks
         pure ⟨vs.insert k v, h_mem⟩
 
-public def Input.fromFiles {α : Type}
-        (day : String) (testSpec : TestSpec) (parser : String → Except String α)
+public def Input.fromFiles {ε α : Type} [ToString ε]
+        (day : String) (testSpec : TestSpec) (parser : String → Except ε α)
         : IO (Input α) := do
     let puzzleSuf := if testSpec.runTestsOnly then [] else [""]
     let keys := puzzleSuf ++ testSpec.keys .part1 ++ testSpec.keys .part2
-    let ⟨values, h_values⟩ ← buildValues (fun k => parseInputFile (day ++ k) parser) keys
+    let ⟨values, h_values⟩ ← buildValues (fun k => readInputFile (day ++ k) parser) keys
     have hKeysValid (p : Part) (k : String) (h : k ∈ testSpec.keys p) : k ∈ values := by
         apply h_values
         simp only [List.append_assoc, List.mem_append, keys]

@@ -1,6 +1,9 @@
 name = "aoc2026"
 version = "0.1.0"
 
+[leanOptions]
+relaxedAutoImplicit = false
+
 [[require]]
 name = "ParseIt"
 git = "https://github.com/fgdorais/lean4-parseit"
@@ -24,3 +27,7 @@ root = "Day03"
 [[lean_exe]]
 name = "day04"
 root = "Day04"
+
+[[lean_exe]]
+name = "day05"
+root = "Day05"
