@@ -14,7 +14,7 @@ open Utils
 abbrev CParser := ParseIt.Parser (Error.Simple CharIterator) CharIterator Char
 
 def Node := Nat
-    deriving BEq, LawfulBEq, Hashable, Repr
+    deriving Inhabited, BEq, LawfulBEq, Hashable, Repr, ToString, OfNat
 
 abbrev Graph := HashMap Node (HashSet Node)
 
@@ -201,6 +201,135 @@ def cornersBFS (g : Graph) : String :=
     else
         "No corners"
 
+-- Part 2, we will simply do runtime checks instead of proving things
+
+def uniqueElement {α} [BEq α] [Hashable α] : List α → Except String α
+  | [] => throw "Expected one item, got none"
+  | [x] => pure x
+  | _ => throw "Expected one item, got more than one"
+
+def Graph.getM (g : Graph) (n : Node) : Except String (HashSet Node) :=
+    g[n]?.elim (throw s!"No such node {n}") pure
+
+def Graph.degree (g : Graph) (n : Node) : Except String Nat :=
+    HashSet.size <$> g.getM n
+
+def Graph.findAdj (g : Graph) (n : Node) (pred : Node → Except String Bool)
+        : Except String Node := do
+    let adjs ← g.getM n
+    adjs.toList.filterM pred >>= uniqueElement
+
+def Graph.getOneCorner (g : Graph) : Except String (Node × Node × Node) := do
+    let corner ← g.corners.iter.first?.elim (throw "No corners") pure
+    let adjs ← g.getM corner
+    match adjs.toList with
+      | [adj1, adj2] => pure (corner, adj1, adj2)
+      | _ => throw s!"Corner {corner} had unexpected number of edges"
+
+def Graph.walkGridEdge (g : Graph) (corner edge : Node) : Except String (Array Node) := do
+    let mut arr := #[corner, edge]
+    repeat do
+        let n := arr[arr.size - 1]!
+        match (← g.degree n) with
+          | 2 => return arr
+          | 3 =>
+            let prev := arr[arr.size - 2]!
+            let next ← g.findAdj n fun adj => do
+                let d ← g.degree adj
+                pure (adj != prev && d <= 3)
+            arr := arr.push next
+          | _ => throw s!"Node {n} has unexpected degree"
+
+def Graph.findAdjInter (g : Graph) (known n1 n2 : Node) : Except String Node := do
+    let adj1 ← g.getM n1
+    let adj2 ← g.getM n2
+    (adj1 ∩ adj2).erase known |>.toList |> uniqueElement
+
+def Graph.walkGridRow (g : Graph) (prevRow : Array Node) (start : Node)
+        : Except String (Array Node) := do
+    let mut row := #[start]
+    let mut n := start
+    for hi : i in 1...prevRow.size do
+        let known := prevRow[i - 1]
+        let above := prevRow[i]
+        n ← g.findAdjInter known above n
+        row := row.push n
+    pure row
+
+abbrev Grid := Array (Array Node)
+
+def Graph.toGrid (g : Graph) : Except String Grid := do
+    let (corner, cornerAdj1, cornerAdj2) ← g.getOneCorner
+    let mut row ← g.walkGridEdge corner cornerAdj1
+    let leftCol ← g.walkGridEdge corner cornerAdj2
+    let mut grid := #[row]
+    for hi : i in 1...leftCol.size do
+        row ← g.walkGridRow row leftCol[i]
+        grid := grid.push row
+    pure grid
+
+def searchGrid (grid : Grid) (n : Node) : Except String (Nat × Nat) := do
+    for hi : i in 0...grid.size do
+        for hj : j in 0...grid[i].size do
+            if grid[i][j] == n then
+                return (i, j)
+    throw s!"Node not found: {n}"
+
+structure Mat2 where
+    (a b c d : Rat)
+    deriving Repr
+
+structure Vec2 where
+    (x y : Rat)
+    deriving Repr
+
+def Mat2.det : Mat2 → Rat
+  | {a, b, c, d} => a * d - b * c
+
+def Mat2.inv : Mat2 → Mat2
+  | m@{a, b, c, d} =>
+    let f := m.det
+    .mk (d / f) (-b / f) (-c / f) (a / f)
+
+instance : HMul Mat2 Vec2 Vec2 where
+    hMul | {a, b, c, d}, {x, y} =>
+           .mk (a * x + b * y) (c * x + d * y)
+
+instance : HMul Mat2 Mat2 Mat2 where
+   hMul | m, {a, b, c, d} =>
+          let .mk x1 y1 := m * Vec2.mk a c
+          let .mk x2 y2 := m * Vec2.mk b d
+          .mk x1 x2 y1 y2
+
+structure GridSetup where
+    (x1 y1 x2 y2 x3 y3 : Nat)
+    goalId : Node
+
+def GridSetup.test : GridSetup :=
+    .mk 11 20 10 22 12 20 7
+
+def GridSetup.puzzle : GridSetup :=
+    .mk 47 30 29 59 56 35 2026
+
+def solveGrid (g : Graph) (s : GridSetup) : Except String (Rat × Rat) := do
+    let grid ← g.toGrid
+    let (i1, j1) ← searchGrid grid 1
+    let (i2, j2) ← searchGrid grid 2
+    let (i3, j3) ← searchGrid grid 3
+    let (iGoal, jGoal) ← searchGrid grid s.goalId
+    let indicesMat := Mat2.mk (i1 - i2) (i1 - i3) (j1 - j2) (j1 - j3)
+    let coordsMat := Mat2.mk (s.x1 - s.x2) (s.x1 - s.x3) (s.y1 - s.y2) (s.y1 - s.y3)
+    let m := coordsMat * indicesMat.inv
+    let goalV := m * Vec2.mk (iGoal - i1) (jGoal - j1)
+    pure (s.x1 + goalV.x, s.y1 + goalV.y)
+
+def solveGridWithKey (key : String) (g : Graph) : String :=
+    let s : GridSetup := if key == "test" then .test else .puzzle
+    match solveGrid g s with
+      | .error e => s!"Solve failed: {e}"
+      | .ok (x, y) => s!"{x},{y}"
+
 public def main : IO Unit := do
     let input ← Input.fromFiles "06" .simple Graph.parser.parseString
     input.solve .part1 cornersBFS
+    input.solveWithKey .part2 solveGridWithKey

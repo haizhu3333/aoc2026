@@ -52,7 +52,7 @@ public def Input.map {α β} (f : α → β) : Input α → Input β
 public instance Input.instFunctorImpl : Functor Input where
     map := Input.map
 
-public def readInputFile
+public def parseInputFile
         {ε α : Type} [ToString ε] (name : String) (parser : String → Except ε α)
         : IO α := do
     match parser (← readFile <| "input" / s!"{name}.txt") with
@@ -90,7 +90,7 @@ public def Input.fromFiles {ε α : Type} [ToString ε]
         : IO (Input α) := do
     let puzzleSuf := if testSpec.runTestsOnly then [] else [""]
     let keys := puzzleSuf ++ testSpec.keys .part1 ++ testSpec.keys .part2
-    let ⟨values, h_values⟩ ← buildValues (fun k => readInputFile (day ++ k) parser) keys
+    let ⟨values, h_values⟩ ← buildValues (fun k => parseInputFile (day ++ k) parser) keys
     have hKeysValid (p : Part) (k : String) (h : k ∈ testSpec.keys p) : k ∈ values := by
         apply h_values
         simp only [List.append_assoc, List.mem_append, keys]
@@ -105,12 +105,16 @@ public def Input.fromFiles {ε α : Type} [ToString ε]
     pure {ts := testSpec, values, hKeysValid, hPuzzleValid}
 
 @[nospecialize] -- avoids an error about needing public import of internal modules.
-public def Input.solve {α β : Type} [ToString β]
-        (input : Input α) (part : Part) (solve : α → β) : IO Unit := do
+public def Input.solveWithKey {α β : Type} [ToString β]
+        (input : Input α) (part : Part) (solve : String → α → β) : IO Unit := do
     println! part
     for h : k in input.ts.keys part do
         let v := input.values[k]'(input.hKeysValid part k h)
-        println! "    {k} ==> {solve v}"
+        println! "    {k} ==> {solve k v}"
     if h : input.ts.runTestsOnly = false then do
         let v := input.values[""]'(input.hPuzzleValid h)
-        println! "    Solution: {solve v}"
+        println! "    Solution: {solve "" v}"
+
+public def Input.solve {α β : Type} [ToString β]
+        (input : Input α) (part : Part) (solve : α → β) : IO Unit :=
+    solveWithKey input part (fun _ => solve)
