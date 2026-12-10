@@ -42,7 +42,7 @@ def Graph.corners (g : Graph) : HashSet Node :=
     g.filter (fun _ adjSet => adjSet.size == 2) |>.keysIter.toHashSet
 
 def Graph.neighbours (g : Graph) (seen ns : HashSet Node) : HashSet Node :=
-    let all_nbrs := ns.iter.flatMap (fun n => g[n]?.getD ∅ |>.iter) |>.toHashSet
+    let all_nbrs := ns.iter.flatMap (fun n => g.getD n ∅ |>.iter) |>.toHashSet
     all_nbrs.filter (fun n => n ∈ g ∧ n ∉ seen ∧ n ∉ ns)
 
 abbrev Graph.Contains (g : Graph) (ns : HashSet Node) : Prop := ∀ n, n ∈ ns → n ∈ g
