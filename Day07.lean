@@ -1,8 +1,7 @@
 module
 
 import Std.Data.HashMap
-import ParseIt
-import Utils.Input
+import Utils.Input.Parser
 
 open Std
 open IO
@@ -11,7 +10,6 @@ open ParseIt.Char (char string eol)
 open ParseIt.Char.ASCII (parseNat parseInt uppercase)
 open Utils
 
-abbrev CParser := ParseIt.Parser (Error.Simple CharIterator) CharIterator Char
 abbrev Location := String
 abbrev Coord := Int × Int
 
@@ -136,6 +134,6 @@ def solveSMT (locInstrs : Array (Location × Instr)) (goal : Location) : IO Stri
 
 public def main : IO Unit := do
     let testSpec : TestSpec := {keys1 := ["test", ""], keys2 := [""]}
-    let input ← Input.fromFiles "07" testSpec inputP.parseString
+    let input ← Input.parseFromFiles "07" testSpec inputP
     input.solve .part1 findShovel
     input.solveIO .part2 fun _ locInstrs => solveSMT locInstrs "X"

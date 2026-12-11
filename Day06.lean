@@ -2,16 +2,13 @@ module
 
 import Std.Data.HashMap
 import Std.Data.HashSet
-import ParseIt
-import Utils.Input
+import Utils.Input.Parser
 
 open Std
 open ParseIt
 open ParseIt.Char (char string eol)
 open ParseIt.Char.ASCII (parseNat)
 open Utils
-
-abbrev CParser := ParseIt.Parser (Error.Simple CharIterator) CharIterator Char
 
 def Node := Nat
     deriving Inhabited, BEq, LawfulBEq, Hashable, Repr, ToString, OfNat
@@ -330,6 +327,6 @@ def solveGridWithKey (key : String) (g : Graph) : String :=
       | .ok (x, y) => s!"{x},{y}"
 
 public def main : IO Unit := do
-    let input ← Input.fromFiles "06" .simple Graph.parser.parseString
+    let input ← Input.parseFromFiles "06" .simple Graph.parser
     input.solve .part1 cornersBFS
     input.solveWithKey .part2 solveGridWithKey

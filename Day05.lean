@@ -1,16 +1,13 @@
 module
 
 import Std.Data.HashSet
-import ParseIt
-import Utils.Input
+import Utils.Input.Parser
 
 open Std
 open ParseIt
 open ParseIt.Char (char string)
 open ParseIt.Char.ASCII (parseNat whitespace)
 open Utils
-
-abbrev CParser := ParseIt.Parser (Error.Simple CharIterator) CharIterator Char
 
 public inductive Button where
   | append (n : Nat)
@@ -101,7 +98,7 @@ def sumDisplayable (maxSteps : Nat) (buttons : Array Button) : Nat :=
     reachableNumbers buttons ∅ {0} maxSteps |>.fold Nat.add 0
 
 public def main : IO Unit := do
-    let input ← Input.fromFiles "05" .simple buttonsP.parseString
+    let input ← Input.parseFromFiles "05" .simple buttonsP
     input.solve .part1 (sumDisplayable 3)
     -- Each iteration finds at least one new number or it stops early.
     -- Since there are 10000 displayable numbers, it can never go more than 10000 iterations.
