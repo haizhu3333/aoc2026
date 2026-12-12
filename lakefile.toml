@@ -39,3 +39,7 @@ root = "Day06"
 [[lean_exe]]
 name = "day07"
 root = "Day07"
+
+[[lean_exe]]
+name = "day08"
+root = "Day08"
