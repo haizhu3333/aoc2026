@@ -1,6 +1,8 @@
 module
+import Std.Data.HashMap
 import Utils.Input
 
+open Std
 open Utils
 
 def charMod6 : Char → Except String (Fin 6)
