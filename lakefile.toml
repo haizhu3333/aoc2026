@@ -5,6 +5,11 @@ version = "0.1.0"
 relaxedAutoImplicit = false
 
 [[require]]
+name = "batteries"
+scope = "leanprover-community"
+rev = "main"
+
+[[require]]
 name = "ParseIt"
 git = "https://github.com/fgdorais/lean4-parseit"
 rev = "main"
@@ -47,3 +52,7 @@ root = "Day08"
 [[lean_exe]]
 name = "day09"
 root = "Day09"
+
+[[lean_exe]]
+name = "day10"
+root = "Day10"
